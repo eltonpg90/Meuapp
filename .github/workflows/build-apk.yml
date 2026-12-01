@@ -3,7 +3,6 @@ name: Gerar APK
 
 on:
   push:
-    branches: [principal]
   workflow_dispatch:
 
 permissions:
@@ -14,18 +13,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar arquivos
+      - name: Baixar repositorio
         uses: actions/checkout@v4
-
-      - name: Localizar e extrair ZIP
-        run: |
-          ZIP=$(find . -maxdepth 1 -name 'meu_financeiro_android*.zip' -type f | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "Arquivo ZIP não encontrado"
-            exit 1
-          fi
-          mkdir android-project
-          unzip -q "$ZIP" -d android-project
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -33,8 +22,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Localizar e extrair ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -name 'meu_financeiro_android*.zip' | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERRO: ZIP nao encontrado!"
+            exit 1
+          fi
+
+          mkdir android-project
+          unzip -q "$ZIP" -d android-project
+
+          echo "Projeto extraido com sucesso!"
+
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,9 +50,14 @@ jobs:
       - name: Compilar APK
         run: gradle -p android-project assembleDebug --no-daemon
 
+      - name: Verificar APK
+        run: |
+          test -f android-project/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: meu-financeiro-apk
           path: android-project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
