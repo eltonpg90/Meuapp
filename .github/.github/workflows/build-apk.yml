@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar arquivos do repositorio
+      - name: Baixar repositorio
         uses: actions/checkout@v4
 
       - name: Configurar Java
@@ -24,27 +24,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Localizar e extrair ZIP
+      - name: Extrair projeto Android
         run: |
           ZIP=$(find . -maxdepth 1 -type f -name 'meu_financeiro_android*.zip' | head -n 1)
-
           if [ -z "$ZIP" ]; then
-            echo "ERRO: Arquivo ZIP nao encontrado!"
+            echo "ZIP nao encontrado"
             exit 1
           fi
-
           mkdir android-project
           unzip -q "$ZIP" -d android-project
+          find android-project -maxdepth 3 -type f | head -80
 
-          echo "Projeto Android extraido com sucesso!"
-
-          ls -la android-project
-
-      - name: Configurar SDK do Android
+      - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools
           accept-android-sdk-licenses: true
+          packages: platform-tools
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -52,15 +47,13 @@ jobs:
           gradle-version: '8.9'
 
       - name: Compilar APK
-        run: |
-          gradle -p android-project assembleDebug --no-daemon
+        run: gradle -p android-project assembleDebug --no-daemon
 
       - name: Verificar APK
         run: |
-          ls -lh android-project/app/build/outputs/apk/debug/
           test -f android-project/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Disponibilizar APK para download
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: meu-financeiro-apk
